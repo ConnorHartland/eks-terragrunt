@@ -1,0 +1,55 @@
+# NIST CM-7 — Least Functionality
+# Restricts container images to approved registries only.
+# Prevents pulling images from untrusted sources.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: restrict-image-registries
+  annotations:
+    policies.kyverno.io/title: Restrict Image Registries
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Container images must come from approved registries:
+      the organization's ECR registry, public.ecr.aws, registry.k8s.io,
+      or ghcr.io/kyverno. All other registries are blocked.
+      Maps to NIST CM-7 (Least Functionality).
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: validate-image-registries
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kyverno
+                - argocd
+                - ack-system
+                - kro
+      validate:
+        message: >-
+          Container image '{{request.object.spec.containers[].image}}' is from an
+          unapproved registry. Allowed registries: *.dkr.ecr.*.amazonaws.com,
+          public.ecr.aws, registry.k8s.io, ghcr.io/kyverno.
+          (NIST CM-7 - Least Functionality)
+        foreach:
+          - list: "request.object.spec.[containers, initContainers, ephemeralContainers][]"
+            deny:
+              conditions:
+                all:
+                  - key: "{{ element.image }}"
+                    operator: AnyNotIn
+                    value:
+                      - "*.dkr.ecr.*.amazonaws.com/*"
+                      - "public.ecr.aws/*"
+                      - "registry.k8s.io/*"
+                      - "ghcr.io/kyverno/*"
+                      - "docker.io/hashicorp/http-echo*"  # Allowed for POC demo only

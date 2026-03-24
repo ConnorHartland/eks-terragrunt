@@ -1,0 +1,35 @@
+# ACK S3 Bucket — demonstrates provisioning AWS resources from K8s manifests
+# This creates a real S3 bucket visible in the AWS console.
+apiVersion: s3.services.k8s.aws/v1alpha1
+kind: Bucket
+metadata:
+  name: helios-poc-demo-bucket
+  namespace: demo
+  labels:
+    app.kubernetes.io/name: helios-poc-demo-bucket
+    app.kubernetes.io/part-of: helios
+    app.kubernetes.io/managed-by: ack
+spec:
+  name: helios-poc-demo-bucket  # Will need unique suffix — see deploy script
+  versioning:
+    status: Enabled
+  encryption:
+    rules:
+      - applyServerSideEncryptionByDefault:
+          sseAlgorithm: aws:kms
+  publicAccessBlock:
+    blockPublicAcls: true
+    blockPublicPolicy: true
+    ignorePublicAcls: true
+    restrictPublicBuckets: true
+  tagging:
+    tagSet:
+      - key: Environment
+        value: poc
+      - key: ManagedBy
+        value: ack
+      - key: Project
+        value: helios-poc
+      # NIST SC-28 — Encryption at rest
+      - key: Compliance
+        value: nist-sc-28

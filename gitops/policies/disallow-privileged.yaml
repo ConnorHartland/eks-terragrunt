@@ -1,0 +1,105 @@
+# NIST AC-6 — Least Privilege
+# Blocks privileged containers and host-level access.
+# Prevents container escape and host compromise.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-privileged
+  annotations:
+    policies.kyverno.io/title: Disallow Privileged Containers
+    policies.kyverno.io/category: Pod Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Privileged containers, hostPID, hostNetwork, and hostIPC are blocked.
+      These capabilities allow container escape and host compromise.
+      Maps to NIST AC-6 (Least Privilege).
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: deny-privileged-containers
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+      validate:
+        message: >-
+          Privileged containers are not allowed. Container
+          '{{request.object.spec.containers[].name}}' has
+          securityContext.privileged set to true.
+          (NIST AC-6 - Least Privilege)
+        foreach:
+          - list: "request.object.spec.[containers, initContainers, ephemeralContainers][]"
+            deny:
+              conditions:
+                all:
+                  - key: "{{ element.securityContext.privileged || 'false' }}"
+                    operator: Equals
+                    value: "true"
+
+    - name: deny-host-pid
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+      validate:
+        message: >-
+          hostPID is not allowed. Sharing the host PID namespace enables
+          process visibility and signal sending across container boundaries.
+          (NIST AC-6 - Least Privilege)
+        pattern:
+          spec:
+            =(hostPID): false
+
+    - name: deny-host-network
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+      validate:
+        message: >-
+          hostNetwork is not allowed. Sharing the host network namespace
+          bypasses network policies and exposes host-level services.
+          (NIST AC-6 - Least Privilege)
+        pattern:
+          spec:
+            =(hostNetwork): false
+
+    - name: deny-host-ipc
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+      validate:
+        message: >-
+          hostIPC is not allowed. Sharing the host IPC namespace enables
+          inter-process communication with host processes.
+          (NIST AC-6 - Least Privilege)
+        pattern:
+          spec:
+            =(hostIPC): false

@@ -1,0 +1,54 @@
+# ACK RDS PostgreSQL Instance — demonstrates cloud resource provisioning from K8s
+# Creates a real RDS instance in the private subnets.
+# Note: The DB subnet group and master password secret must be pre-created
+# or managed by the deploy script.
+apiVersion: rds.services.k8s.aws/v1alpha1
+kind: DBInstance
+metadata:
+  name: helios-poc-demo-db
+  namespace: demo
+  labels:
+    app.kubernetes.io/name: helios-poc-demo-db
+    app.kubernetes.io/part-of: helios
+    app.kubernetes.io/managed-by: ack
+spec:
+  dbInstanceIdentifier: helios-poc-demo-db
+  dbInstanceClass: db.t4g.micro
+  engine: postgres
+  engineVersion: "16"
+  allocatedStorage: 20
+  storageType: gp3
+  storageEncrypted: true
+  masterUsername: helios_admin
+  masterUserPassword:
+    name: helios-poc-db-credentials
+    key: password
+  dbSubnetGroupName: helios-poc-vpc-database  # Created by VPC module
+  publiclyAccessible: false
+  deletionProtection: false  # POC only — production would be true
+  backupRetentionPeriod: 1   # POC only — production would be 7+
+  multiAZ: false             # POC only — production would be true
+  tags:
+    - key: Environment
+      value: poc
+    - key: ManagedBy
+      value: ack
+    - key: Project
+      value: helios-poc
+    # NIST SC-28 — Encryption at rest
+    - key: Compliance
+      value: nist-sc-28
+---
+# Pre-create the DB credentials secret
+# In production, use AWS Secrets Manager + external-secrets-operator
+apiVersion: v1
+kind: Secret
+metadata:
+  name: helios-poc-db-credentials
+  namespace: demo
+  labels:
+    app.kubernetes.io/part-of: helios
+    app.kubernetes.io/managed-by: ack
+type: Opaque
+stringData:
+  password: "Change-Me-In-Production-2026!"  # POC only — use Secrets Manager in production

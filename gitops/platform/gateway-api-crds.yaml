@@ -1,0 +1,7 @@
+# Gateway API CRD installation
+# If Auto Mode doesn't bundle these, install from official release.
+# This is a placeholder — the deploy script handles CRD installation
+# via: kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.4.1/standard-install.yaml
+#
+# ArgoCD can also manage this as a remote kustomize resource if preferred.
+# For POC, the deploy script installs CRDs before ArgoCD syncs.

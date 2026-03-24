@@ -1,0 +1,15 @@
+# kro MicroserviceStack instance — THE DEMO
+# A developer writes this. 11 lines of YAML.
+# They get: namespace, deployment, service, configmap, HTTPRoute, S3 bucket.
+# All policy-compliant. All routable. All with cloud storage.
+apiVersion: kro.run/v1alpha1
+kind: MicroserviceStack
+metadata:
+  name: echo-service
+spec:
+  name: echo-service
+  image: docker.io/hashicorp/http-echo:v0.2.3
+  replicas: 2
+  port: 8080
+  pathPrefix: /echo
+  environment: poc

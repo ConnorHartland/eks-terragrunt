@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform
+  labels:
+    app.kubernetes.io/part-of: helios
+    app.kubernetes.io/managed-by: argocd
+    purpose: platform-infrastructure
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo
+  labels:
+    app.kubernetes.io/part-of: helios
+    app.kubernetes.io/managed-by: argocd
+    purpose: demo-applications

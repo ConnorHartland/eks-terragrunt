@@ -1,0 +1,29 @@
+# Platform Gateway — owned by the platform team
+# Creates an internet-facing ALB via the AWS Load Balancer Controller
+# (managed by Auto Mode). Developers attach HTTPRoutes to this Gateway.
+#
+# Role separation:
+#   Platform team → manages this Gateway resource
+#   App teams → manage their own HTTPRoute resources
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: helios-gateway
+  namespace: platform
+  labels:
+    app.kubernetes.io/name: helios-gateway
+    app.kubernetes.io/part-of: helios
+    app.kubernetes.io/managed-by: argocd
+  annotations:
+    # AWS-specific: internet-facing ALB
+    service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+spec:
+  # amazon-alb GatewayClass is provided by Auto Mode's ALB Controller
+  gatewayClassName: amazon-alb
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All  # Any namespace can attach HTTPRoutes

@@ -1,0 +1,31 @@
+# HTTPRoute — developers write this to route traffic to their service
+# They don't need to know about ALBs, security groups, or annotations.
+# They declare "I want /echo to hit my service" and the Gateway handles it.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: echo-service
+  namespace: demo
+  labels:
+    app.kubernetes.io/name: echo-server
+    app.kubernetes.io/part-of: helios
+    app.kubernetes.io/managed-by: argocd
+spec:
+  parentRefs:
+    - name: helios-gateway
+      namespace: platform
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /echo
+      backendRefs:
+        - name: echo-service
+          port: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /health
+      backendRefs:
+        - name: echo-service
+          port: 80

@@ -1,0 +1,49 @@
+# NIST CM-8 — Information System Component Inventory
+# Ensures all Deployments have standard Kubernetes labels
+# for inventory tracking and operational visibility.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-labels
+  annotations:
+    policies.kyverno.io/title: Require Standard Labels
+    policies.kyverno.io/category: Best Practices
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Deployment
+    policies.kyverno.io/description: >-
+      All Deployments must include standard Kubernetes labels:
+      app.kubernetes.io/name, app.kubernetes.io/part-of, and
+      app.kubernetes.io/managed-by. These labels enable inventory
+      tracking, service discovery, and operational tooling.
+      Maps to NIST CM-8 (Information System Component Inventory).
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: check-for-labels
+      match:
+        any:
+          - resources:
+              kinds:
+                - Deployment
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kyverno
+                - argocd
+                - ack-system
+                - kro
+      validate:
+        message: >-
+          Deployment '{{request.object.metadata.name}}' must have labels:
+          app.kubernetes.io/name, app.kubernetes.io/part-of, and
+          app.kubernetes.io/managed-by.
+          (NIST CM-8 - Information System Component Inventory)
+        pattern:
+          metadata:
+            labels:
+              app.kubernetes.io/name: "?*"
+              app.kubernetes.io/part-of: "?*"
+              app.kubernetes.io/managed-by: "?*"

@@ -1,0 +1,40 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kyverno
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: helios
+    app.kubernetes.io/managed-by: argocd
+    app.kubernetes.io/component: policy-engine
+  annotations:
+    # NIST AC-6 - Least Privilege enforcement engine
+    compliance: "nist-ac-6"
+spec:
+  project: default
+  source:
+    repoURL: https://kyverno.github.io/kyverno/
+    chart: kyverno
+    targetRevision: "3.7.1"
+    helm:
+      releaseName: kyverno
+      valuesObject:
+        admissionController:
+          replicas: 1  # POC — production would be 3
+        backgroundController:
+          replicas: 1
+        cleanupController:
+          replicas: 1
+        reportsController:
+          replicas: 1
+  destination:
+    name: in-cluster
+    namespace: kyverno
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - Replace=true  # Required for Kyverno CRDs with ArgoCD

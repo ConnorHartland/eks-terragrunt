@@ -1,0 +1,164 @@
+# kro ResourceGraphDefinition — MicroserviceStack
+# The centerpiece demo: a developer-facing API that bundles Namespace,
+# Deployment, Service, ConfigMap, HTTPRoute, and S3 Bucket into a single
+# higher-level abstraction.
+#
+# A developer writes ~11 lines of YAML and gets a fully compliant,
+# policy-validated, externally-routable microservice environment with
+# its own cloud storage.
+apiVersion: kro.run/v1alpha1
+kind: ResourceGraphDefinition
+metadata:
+  name: microservice-stack
+  labels:
+    app.kubernetes.io/part-of: helios
+    app.kubernetes.io/managed-by: kro
+spec:
+  schema:
+    apiVersion: v1alpha1
+    kind: MicroserviceStack
+    spec:
+      name:
+        type: string
+      image:
+        type: string
+      replicas:
+        type: integer
+        default: 2
+      port:
+        type: integer
+        default: 8080
+      pathPrefix:
+        type: string
+        default: "/"
+      environment:
+        type: string
+        default: "poc"
+    status:
+      bucketName:
+        type: string
+      serviceEndpoint:
+        type: string
+
+  resources:
+    # 1. Namespace — isolate each microservice
+    - id: namespace
+      template:
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: "${schema.spec.name}"
+          labels:
+            app.kubernetes.io/name: "${schema.spec.name}"
+            app.kubernetes.io/part-of: helios
+            app.kubernetes.io/managed-by: kro
+
+    # 2. ConfigMap — application configuration
+    - id: configmap
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: "${schema.spec.name}-config"
+          namespace: "${schema.spec.name}"
+        data:
+          APP_NAME: "${schema.spec.name}"
+          ENVIRONMENT: "${schema.spec.environment}"
+
+    # 3. Deployment — the application workload
+    #    Resource limits are pre-set to pass Kyverno policies
+    - id: deployment
+      template:
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: "${schema.spec.name}"
+          namespace: "${schema.spec.name}"
+          labels:
+            app.kubernetes.io/name: "${schema.spec.name}"
+            app.kubernetes.io/part-of: helios
+            app.kubernetes.io/managed-by: kro
+        spec:
+          replicas: "${schema.spec.replicas}"
+          selector:
+            matchLabels:
+              app: "${schema.spec.name}"
+          template:
+            metadata:
+              labels:
+                app: "${schema.spec.name}"
+                app.kubernetes.io/name: "${schema.spec.name}"
+                app.kubernetes.io/part-of: helios
+                app.kubernetes.io/managed-by: kro
+            spec:
+              containers:
+                - name: app
+                  image: "${schema.spec.image}"
+                  ports:
+                    - containerPort: "${schema.spec.port}"
+                  envFrom:
+                    - configMapRef:
+                        name: "${schema.spec.name}-config"
+                  resources:
+                    requests:
+                      cpu: "100m"
+                      memory: "128Mi"
+                    limits:
+                      cpu: "500m"
+                      memory: "512Mi"
+
+    # 4. Service — internal cluster networking
+    - id: service
+      template:
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: "${schema.spec.name}"
+          namespace: "${schema.spec.name}"
+        spec:
+          selector:
+            app: "${schema.spec.name}"
+          ports:
+            - port: 80
+              targetPort: "${schema.spec.port}"
+
+    # 5. HTTPRoute — external traffic routing via Gateway API
+    - id: httproute
+      template:
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata:
+          name: "${schema.spec.name}"
+          namespace: "${schema.spec.name}"
+        spec:
+          parentRefs:
+            - name: helios-gateway
+              namespace: platform
+          rules:
+            - matches:
+                - path:
+                    type: PathPrefix
+                    value: "${schema.spec.pathPrefix}"
+              backendRefs:
+                - name: "${schema.spec.name}"
+                  port: 80
+
+    # 6. S3 Bucket — per-service cloud storage (via ACK)
+    - id: bucket
+      template:
+        apiVersion: s3.services.k8s.aws/v1alpha1
+        kind: Bucket
+        metadata:
+          name: "${schema.spec.name}-artifacts"
+          namespace: "${schema.spec.name}"
+        spec:
+          name: "helios-${schema.spec.name}-${schema.spec.environment}"
+          encryption:
+            rules:
+              - applyServerSideEncryptionByDefault:
+                  sseAlgorithm: aws:kms
+          publicAccessBlock:
+            blockPublicAcls: true
+            blockPublicPolicy: true
+            ignorePublicAcls: true
+            restrictPublicBuckets: true

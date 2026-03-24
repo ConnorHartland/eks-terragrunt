@@ -1,0 +1,37 @@
+# BAD DEPLOYMENT — Intentional policy violations for live demo
+# Apply this manually: kubectl apply -f bad-deployment.yaml
+# Kyverno should reject it with clear error messages.
+#
+# Violations:
+#   1. No resource limits (violates require-resource-limits)
+#   2. Uses :latest tag (violates disallow-latest-tag)
+#   3. Missing required labels (violates require-labels)
+#   4. Uses hostNetwork: true (violates disallow-privileged)
+#
+# After demonstrating the rejection, apply the compliant echo-server
+# deployment to show the contrast.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bad-app
+  namespace: demo
+  # Missing: app.kubernetes.io/name, part-of, managed-by
+  labels:
+    app: bad-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bad-app
+  template:
+    metadata:
+      labels:
+        app: bad-app
+    spec:
+      hostNetwork: true  # VIOLATION: disallow-privileged
+      containers:
+        - name: bad-container
+          image: nginx:latest  # VIOLATION: disallow-latest-tag
+          ports:
+            - containerPort: 80
+          # VIOLATION: no resources block (require-resource-limits)

@@ -1,0 +1,57 @@
+# NIST SC-6 — Resource Availability
+# Ensures all containers specify CPU and memory requests and limits
+# to prevent resource exhaustion and noisy-neighbor issues.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-resource-limits
+  annotations:
+    policies.kyverno.io/title: Require Resource Limits
+    policies.kyverno.io/category: Best Practices
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      All containers must specify CPU and memory requests and limits.
+      This prevents resource exhaustion and ensures fair scheduling.
+      Maps to NIST SC-6 (Resource Availability).
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: validate-resource-limits
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kyverno
+                - argocd
+                - ack-system
+                - kro
+      validate:
+        message: >-
+          All containers must have CPU and memory requests and limits defined.
+          Container '{{request.object.spec.containers[].name}}' is missing resource constraints.
+          (NIST SC-6 - Resource Availability)
+        foreach:
+          - list: "request.object.spec.containers[]"
+            deny:
+              conditions:
+                any:
+                  - key: "{{ element.resources.requests.memory || '' }}"
+                    operator: Equals
+                    value: ""
+                  - key: "{{ element.resources.requests.cpu || '' }}"
+                    operator: Equals
+                    value: ""
+                  - key: "{{ element.resources.limits.memory || '' }}"
+                    operator: Equals
+                    value: ""
+                  - key: "{{ element.resources.limits.cpu || '' }}"
+                    operator: Equals
+                    value: ""
